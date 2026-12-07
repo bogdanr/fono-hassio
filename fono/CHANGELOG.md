@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.0
+
+- Runs Fono 0.22.0. See its [release notes](https://github.com/bogdanr/fono/releases/tag/v0.22.0).
+
 ## 0.21.0
 
 - Runs Fono 0.21.0. See its [release notes](https://github.com/bogdanr/fono/releases/tag/v0.21.0).
