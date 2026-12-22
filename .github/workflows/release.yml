@@ -68,7 +68,6 @@ jobs:
           echo "Fono $v (app is at $current), build: $build"
           {
             echo "version=$v"
-            echo "current=$current"
             echo "build=$build"
           } >> "$GITHUB_OUTPUT"
 
@@ -115,25 +114,28 @@ jobs:
               --push
           done
 
+      # Home Assistant shows fono/CHANGELOG.md in its update dialog, so Fono's
+      # release notes go there. If they can't be read, the entry is only a link;
+      # running this workflow by hand for that version fills it in.
       - name: Offer the update to Home Assistant
-        if: steps.ver.outputs.build == 'true' && steps.ver.outputs.version != steps.ver.outputs.current
+        if: steps.ver.outputs.build == 'true' && github.event_name != 'push'
         env:
+          GH_TOKEN: ${{ github.token }}
           V: ${{ steps.ver.outputs.version }}
         run: |
+          notes="$RUNNER_TEMP/notes.md"
+          if ! gh release view "v$V" -R bogdanr/fono --json body -q .body > "$notes"; then
+            echo "::warning::Couldn't read the notes of Fono $V; the changelog only links to them."
+            : > "$notes"
+          fi
           sed -i -E "s/^version: \".*\"$/version: \"$V\"/" fono/config.yaml
-          if ! grep -q "^## $V$" fono/CHANGELOG.md; then
-            {
-              echo "# Changelog"
-              echo
-              echo "## $V"
-              echo
-              echo "- Runs Fono $V. See its [release notes](https://github.com/bogdanr/fono/releases/tag/v$V)."
-              tail -n +2 fono/CHANGELOG.md
-            } > CHANGELOG.new
-            mv CHANGELOG.new fono/CHANGELOG.md
+          python3 .github/scripts/changelog.py "$V" "$notes"
+          git add fono/config.yaml fono/CHANGELOG.md
+          if git diff --cached --quiet; then
+            echo "Already at Fono $V, with its notes."
+            exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add fono/config.yaml fono/CHANGELOG.md
           git commit -s -m "Run Fono $V"
           git push
